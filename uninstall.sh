@@ -9,6 +9,8 @@ echo "KDE settings you changed after installing the rice (shortcuts, window and 
 read -r -p "Continue? [y/N] " a; case "$a" in y|Y|yes) ;; *) echo "Nothing was changed."; exit 0 ;; esac
 SIRCA="$HOME/.local/share/red-kde-rice/sirca-shell"
 if [ -x "$SIRCA/uninstall.sh" ]; then echo "Removing Sirca Shell with its own uninstaller first."; "$SIRCA/uninstall.sh"; fi
+# widgets the rice added
+[ -f "$BK/plasmoids.txt" ] && while IFS= read -r id; do kpackagetool6 --type=Plasma/Applet -r "$id" >/dev/null 2>&1; done < "$BK/plasmoids.txt"
 # files the rice added
 [ -f "$BK/new.txt" ] && while IFS= read -r f; do [ -n "$f" ] && rm -f -- "$HOME/$f"; done < "$BK/new.txt"
 # files the rice replaced

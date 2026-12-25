@@ -8,6 +8,7 @@ HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 SIRCA_REPO="https://github.com/onuroluc/sirca-shell"
 SIRCA_COMMIT="4e30237"                                   # the version these patches were made for
 SIRCA_DIR="$HOME/.local/share/red-kde-rice/sirca-shell"  # must stay there: Sirca runs its theme tools from it
+LG_REPO="https://github.com/jaxparrow07/liquidglass-kde-widgets"
 STATE="$HOME/.local/state/red-kde-rice"
 WALLS="$HOME/.local/share/wallpapers/red-kde-rice"
 DRY=0; SIRCA=1
@@ -93,6 +94,32 @@ if ask "  Use the red wallpaper?"; then
     put "$HERE/wallpaper/tanjiro-red.png" "$W"
     if [ -x "$HOME/.local/bin/glass-mode" ]; then run "$HOME/.local/bin/glass-mode" wallpaper dark "$W"; fi
     run plasma-apply-wallpaperimage "$W"
+fi
+
+head_ "Desktop widgets (weather, clock, music)"
+echo "  Made by jaxparrow07: $LG_REPO"
+if ask "  Install them and put them on your desktop?"; then
+    if [ $DRY = 1 ] || have kpackagetool6; then
+        # 3476bcc is the version in the screenshots; the later one also loads on Plasma older than 6.7
+        LG_COMMIT=3476bcc; [ "${PV#6.}" -lt 7 ] && LG_COMMIT=3d8e15c
+        T="$(mktemp -d)"; good=1
+        run git clone -q "$LG_REPO" "$T/lg" && run git -C "$T/lg" checkout -q "$LG_COMMIT" || good=0
+        backup "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
+        [ $good = 1 ] && for w in weather city-digital music; do
+            id="com.jaxparrow07.macoswidgets.$w"
+            if [ -d "$HOME/.local/share/plasma/plasmoids/$id" ]; then ok "$w is already installed"
+            elif run kpackagetool6 --type=Plasma/Applet -i "$T/lg/packages/$w" >/dev/null; then [ $DRY = 1 ] || echo "$id" >> "$BK/plasmoids.txt"
+            else good=0; fi
+        done
+        rm -rf "$T"
+        if [ $good = 1 ] && [ -n "$QDBUS" ]; then
+            if [ $DRY = 1 ]; then echo "  [dry run] place the widgets with widgets/place.js"
+                ok "right-click the weather and clock widgets to set your own city"
+            elif out="$("$QDBUS" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat "$HERE/widgets/place.js")" 2>&1)" && [ -n "$out" ]; then
+                printf '%s\n' "$out" | sed 's/^/  /'; ok "right-click the weather and clock widgets to set your own city"
+            else warn "Installed, but not placed. Add them by hand: right-click the desktop, Enter Edit Mode, Add Widgets."; fi
+        else warn "The widgets were not installed."; fi
+    else warn "kpackagetool6 is missing: skipped."; fi
 fi
 
 head_ "Shortcuts"

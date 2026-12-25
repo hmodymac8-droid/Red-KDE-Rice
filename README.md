@@ -1,14 +1,17 @@
 # Red KDE Rice
 
-My dark red KDE Plasma desktop: a glass top bar and dock, a see-through terminal, and a red fastfetch.
+My dark red KDE Plasma desktop: a glass top bar and dock, glass widgets, a see-through terminal, and a red fastfetch.
 
-![Wallpaper](wallpaper/tanjiro-red.png)
+![The desktop with the widgets, dock and fastfetch](screenshots/desktop.png)
+
+![The desktop with a terminal and the file manager open](screenshots/windows.png)
 
 ## What's inside
 
 | Part | What it is |
 |---|---|
 | Bar, dock and glass | [Sirca Shell](https://github.com/onuroluc/sirca-shell) by **onuroluc**, with my layout and a few patches |
+| Desktop widgets | Weather, clock and music from [Liquid Glass widgets](https://github.com/jaxparrow07/liquidglass-kde-widgets) by **jaxparrow07**, with my settings |
 | Terminal | Konsole with a glass colour scheme and the Hack font |
 | Fastfetch | Red text, a red colour bar and a picture logo |
 | Wallpaper | Red Tanjiro |
@@ -33,7 +36,7 @@ cd Red-KDE-Rice
 
 It asks before each part and backs up every settings file it replaces. Log out and back in when it's done.
 
-Only want the terminal, fastfetch, wallpaper and shortcuts? Use `./install.sh --no-sirca`.
+Only want the widgets, terminal, fastfetch, wallpaper and shortcuts? Use `./install.sh --no-sirca`.
 
 ## Shortcuts
 
@@ -48,6 +51,7 @@ Only want the terminal, fastfetch, wallpaper and shortcuts? Use `./install.sh --
 
 ## Make it yours
 
+- **Your city:** the weather starts on New York and the clock on Tokyo. Right-click each widget and open its settings to change it.
 - **Fastfetch picture:** replace `~/.config/fastfetch/redhair.png`, or change `source` in `config.jsonc`. It needs a terminal that can show images, like Konsole.
 - **Accent colour:** `glass-mode theme blue` (also amber, green, rose, teal, violet).
 - **Bar and dock:** right-click them to edit.
@@ -70,5 +74,6 @@ If your panels disappear, run `sirca-shell-switch off` in a terminal.
 ## Credits and licence
 
 - **Sirca Shell** is made by [onuroluc](https://github.com/onuroluc/sirca-shell) (GPL-3.0). If you like the glass look, give that project a star.
+- The **desktop widgets** are made by [jaxparrow07](https://github.com/jaxparrow07/liquidglass-kde-widgets) (GPL-3.0).
 - The scripts, configs and patches here are GPL-3.0. See [LICENSE](LICENSE).
 - **The artwork isn't mine and isn't covered by that licence.** The wallpaper shows Tanjiro Kamado from *Demon Slayer*, and the fastfetch picture is by an artist I couldn't identify. Both belong to their owners. If one is yours, open an issue and I'll add credit or remove it.
