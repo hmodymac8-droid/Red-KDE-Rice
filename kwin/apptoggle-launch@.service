@@ -1,0 +1,6 @@
+[Unit]
+Description=Launch %i (App Toggle shortcut)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemd-run --user --collect /usr/bin/flatpak run %i

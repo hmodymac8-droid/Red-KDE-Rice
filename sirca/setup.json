@@ -1,0 +1,88 @@
+{
+  "sircaShellSetup": 1,
+  "config": {
+    "accent": "#d6494f",
+    "barBlur": false,
+    "barCenter": [
+      "clock",
+      "tile:mic"
+    ],
+    "barFullscreenMode": "hide",
+    "barGap": 0,
+    "barHeight": 37,
+    "barIconScale": 1.2,
+    "barLeft": [
+      "desktop",
+      "workspaces",
+      "tray",
+      "title"
+    ],
+    "barMaximizedBlur": true,
+    "barMaximizedCorners": "square",
+    "barMaximizedMode": "custom",
+    "barMaximizedOpacity": 0.21,
+    "barMaximizedWidth": "fill",
+    "barPad": 20,
+    "barRight": [
+      "tile:volume",
+      "system",
+      "media",
+      "bell",
+      "gear"
+    ],
+    "barRimAlpha": 0.09,
+    "barShadow": 0.55,
+    "barSpacing": 6,
+    "barTintAlpha": 0,
+    "barTouchedOpacity": 0.9,
+    "barVisibility": "always",
+    "barWidth": 2280,
+    "barWidthMode": "fill",
+    "clockSize": 18,
+    "cornerRadius": 22,
+    "dockBlur": false,
+    "dockCell": 65,
+    "dockGap": 8,
+    "dockHeight": 40,
+    "dockIcon": 35,
+    "dockIndicators": true,
+    "dockMagnify": 1.2,
+    "dockPreviews": true,
+    "dockRadius": 17,
+    "dockSpotlight": false,
+    "dockTintAlpha": 0.28,
+    "dockVisibility": "autohide",
+    "dockWidthMode": "fit",
+    "mode": "dark",
+    "rimAlpha": 0.09,
+    "sheenAlpha": 0.06,
+    "theme": "red",
+    "themes": {
+      "amber": {
+        "accent": "#d69a3c"
+      },
+      "blue": {
+        "accent": "#4c6ed6"
+      },
+      "green": {
+        "accent": "#2fa874"
+      },
+      "red": {
+        "accent": "#d6494f"
+      },
+      "rose": {
+        "accent": "#d64c9a"
+      },
+      "teal": {
+        "accent": "#2aa3a8"
+      },
+      "violet": {
+        "accent": "#8a5cd6"
+      },
+      "wallpaper": {
+        "accent": "#e35454"
+      }
+    },
+    "tintAlpha": 0.15
+  }
+}

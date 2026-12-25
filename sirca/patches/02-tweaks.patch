@@ -1,0 +1,231 @@
+diff --git a/desktop/apps/spotify/glass-live.js b/desktop/apps/spotify/glass-live.js
+index aa0ce68..6130396 100644
+--- a/desktop/apps/spotify/glass-live.js
++++ b/desktop/apps/spotify/glass-live.js
+@@ -46,6 +46,13 @@
+     try {
+         if (window.documentPictureInPicture) documentPictureInPicture.addEventListener("enter", ev => {
+             pipDoc = ev.window.document; themePip();
++            // A FIXED window title: the KWin rule (keep above, no task bar) and the decoration exception (no title bar) match
++            // "Spotify - Web Player". Spotify 1.2.9x renames the Miniplayer to the current song: the rules let go, and every
++            // song change flipped the title bar on and off (the window flashed). Spotify's renames are ignored from here on.
++            const PIP_TITLE = "Spotify - Web Player: Miniplayer", doc = pipDoc;
++            try { doc.title = PIP_TITLE; Object.defineProperty(doc, "title", { configurable: true, get: () => PIP_TITLE, set: () => {} }) } catch (e) {}
++            const pinTitle = () => { const t = doc.querySelector("title"); if (t && t.textContent !== PIP_TITLE) t.textContent = PIP_TITLE };
++            pinTitle(); new ev.window.MutationObserver(pinTitle).observe(doc.head, { subtree: true, childList: true, characterData: true });
+             [300, 1200].forEach(ms => setTimeout(themePip, ms));                       // Spotify fills the document after the event
+             new ev.window.MutationObserver(fixCovers).observe(pipDoc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["src"] });   // song changes
+             ev.window.addEventListener("pagehide", () => { pipDoc = null });
+diff --git a/desktop/tools/gen_spotify.py b/desktop/tools/gen_spotify.py
+index d468f6d..ce923e5 100755
+--- a/desktop/tools/gen_spotify.py
++++ b/desktop/tools/gen_spotify.py
+@@ -73,6 +73,9 @@ if shutil.which("kwriteconfig6"):
+     vals = {"ContentKey": "#" + KEY[mode == "light"], "ChromeKey": "#" + scheme(P, mode == "light")["button"], "Text": P["text"], "ContentTint": lifted(P["view"]), "ChromeTint": lifted(P["sidebar"]),
+             "ContentAlpha": G.get("contentOpacityLight" if mode == "light" else "contentOpacity", 0.72), "ChromeAlpha": 0.46 if mode == "light" else 0.62,
+             "Shadow": 0.22 if mode == "light" else 0.30}      # own shadow of undecorated windows (the Miniplayer); needs the glasskey2 build
++    # user overrides in the shell config (higher = less see-through): spotifyContentAlpha / spotifyChromeAlpha
++    for k, ck in (("ContentAlpha", "spotifyContentAlpha"), ("ChromeAlpha", "spotifyChromeAlpha")):
++        if isinstance(C.get(ck), (int, float)): vals[k] = max(0.0, min(1.0, float(C[ck])))
+     # ChromeKey was the v1 second key, unused since. The shader now reads it as the ACCENT: the anti-aliased rim of an
+     # accent-filled control (the play button) is accent mixed with the surface, and is un-mixed like text is.
+     for k, v in vals.items(): subprocess.run(["kwriteconfig6", "--file", "kwinrc", "--group", "Effect-glasskey", "--key", k, str(v)], check=False)
+diff --git a/desktop/tools/install_spotify_widget.sh b/desktop/tools/install_spotify_widget.sh
+index aae4d02..6ea76ba 100755
+--- a/desktop/tools/install_spotify_widget.sh
++++ b/desktop/tools/install_spotify_widget.sh
+@@ -16,7 +16,7 @@ s = re.sub(r'\n\[spotify-miniplayer\]\n(?:[^\[\n].*\n?)*', '\n', s)
+ m = re.search(r'(?m)^rules=(.*)$', s); names = [r for r in (m.group(1) if m else "").split(',') if r and r != 'spotify-miniplayer']
+ if add:
+     names.append('spotify-miniplayer')
+-    s = s.rstrip('\n') + '\n\n[spotify-miniplayer]\nDescription=Spotify Miniplayer: a widget (stays on top, not in the task bar; its title bar is hidden by a decoration exception)\nabove=true\naboverule=2\nskiptaskbar=true\nskiptaskbarrule=2\ntitle=Spotify - Web Player\ntitlematch=2\ntypes=1\nwmclass=chromium-browser\nwmclasscomplete=false\nwmclassmatch=1\n'
++    s = s.rstrip('\n') + '\n\n[spotify-miniplayer]\nDescription=Spotify Miniplayer: a widget (stays on top, not in the task bar; its title bar is hidden by a decoration exception)\nabove=true\naboverule=2\nskiptaskbar=true\nskiptaskbarrule=2\ntitle=Spotify - Web Player\ntitlematch=2\ntypes=1\nwmclass=chromium-browser\nwmclasscomplete=false\nwmclassmatch=0\n'
+ s = re.sub(r'(?m)^rules=.*$', 'rules=' + ','.join(names), s); s = re.sub(r'(?m)^count=.*$', 'count=%d' % len(names), s)
+ open(p + '.tmp', 'w').write(s.rstrip('\n') + '\n'); os.replace(p + '.tmp', p)
+ P
+@@ -30,7 +30,7 @@ else
+     kwriteconfig6 --file darklyrc --group "$G" --key Enabled true; kwriteconfig6 --file darklyrc --group "$G" --key ExceptionPattern "Spotify - Web Player.*"
+     kwriteconfig6 --file darklyrc --group "$G" --key ExceptionType 1; kwriteconfig6 --file darklyrc --group "$G" --key HideTitleBar true
+     kwriteconfig6 --file darklyrc --group "$G" --key Mask 16; kwriteconfig6 --file darklyrc --group "$G" --key BorderSize 0
+-    kwriteconfig6 --file kwinrc --group Effect-glasskey --key Classes "spotify,chromium-browser"; kwriteconfig6 --file kwinrc --group Effect-blurplus --key ForceBlurClasses "spotify,chromium-browser"
++    kwriteconfig6 --file kwinrc --group Effect-glasskey --key Classes "spotify,chromium-browser,com.spotify.Client"; kwriteconfig6 --file kwinrc --group Effect-blurplus --key ForceBlurClasses "spotify,chromium-browser,com.spotify.Client"
+ fi
+ dbus-send --session --type=signal /DarklyDecoration org.kde.Darkly.Style.reparseConfiguration 2>/dev/null || true
+ qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+diff --git a/desktop/tools/mode.sh b/desktop/tools/mode.sh
+index fc070c4..4665335 100755
+--- a/desktop/tools/mode.sh
++++ b/desktop/tools/mode.sh
+@@ -128,7 +128,17 @@ key_want="wallpaper$([ "$want" = light ] && echo Light || echo Dark)"; wall="$(c
+ 
+ # ---- order matters for how it FEELS: what you look at changes first, the slow desktop-wide steps run side by side after it
+ # 1. the shell (its config is watched: it starts cross-fading at once) and the wallpaper
+-if [ -n "$wall" ] && [ -f "$wall" ]; then cfg_set mode "$want" wallpaper "$wall"; plasma-apply-wallpaperimage "$wall" >/dev/null 2>&1 & else cfg_set mode "$want"; fi
++# Plasma's picture follows only while the desktop shows a plain picture: plasma-apply-wallpaperimage switches the desktop to
++# the image plugin, which threw out an animated / live wallpaper plugin (Waywallen, Wallpaper Engine) on every theme switch.
++# Ask plasmashell for the LIVE plugins: it writes its config file lazily, so right after a switch the file still named the
++# old plugin (and the live wallpaper was thrown out anyway). The file is only the fallback when plasmashell does not answer.
++plain_wallpaper() {
++    local q plugins; q="$(command -v qdbus6 || command -v qdbus-qt6)"
++    plugins="$([ -n "$q" ] && "$q" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(desktops().map(d => d.wallpaperPlugin).join("\n"))' 2>/dev/null)"
++    [ -n "$plugins" ] || plugins="$(grep -h '^wallpaperplugin=' "$C/plasma-org.kde.plasma.desktop-appletsrc" 2>/dev/null | sed 's/^wallpaperplugin=//')"
++    ! printf '%s\n' "$plugins" | grep -v '^$' | grep -qvx 'org.kde.image'
++}
++if [ -n "$wall" ] && [ -f "$wall" ]; then cfg_set mode "$want" wallpaper "$wall"; plain_wallpaper && { plasma-apply-wallpaperimage "$wall" >/dev/null 2>&1 & }; else cfg_set mode "$want"; fi
+ SCHEME=$([ "$want" = light ] && echo GlassLight || echo Glass); SUF=$([ "$want" = light ] && echo "-light" || echo "")
+ THEME=$([ "$want" = light ] && echo adw-gtk3 || echo adw-gtk3-dark)
+ "$(dirname "$(readlink -f "$0")")/lock_state.sh" >/dev/null 2>&1 || true        # the lock screen wears the same look
+diff --git a/shell/qml/Config.qml b/shell/qml/Config.qml
+index edbd970..e31d0f4 100644
+--- a/shell/qml/Config.qml
++++ b/shell/qml/Config.qml
+@@ -119,9 +119,9 @@ QtObject {
+     // ---- visibility (#7): "always" reserves space (windows never touch the surface), "dodge" slides it away under a
+     // window (the old default), "below" keeps it in place with windows going under it. The old barDodge / dodge booleans map.
+     readonly property string barVisibility: { const v = get("barVisibility", ""); if (v === "always" || v === "dodge" || v === "below") return v; return get("barDodge", get("dodge", true)) ? "dodge" : "always" }
+-    readonly property string dockVisibility: { const v = get("dockVisibility", ""); if (v === "always" || v === "dodge" || v === "below") return v; return get("dockDodge", get("dodge", true)) ? "dodge" : "always" }
++    readonly property string dockVisibility: { const v = get("dockVisibility", ""); if (v === "always" || v === "dodge" || v === "below" || v === "autohide") return v; return get("dockDodge", get("dodge", true)) ? "dodge" : "always" }
+     readonly property bool barDodge: barVisibility === "dodge"
+-    readonly property bool dockDodge: dockVisibility === "dodge"
++    readonly property bool dockDodge: dockVisibility === "dodge" || dockVisibility === "autohide"
+     // ---- the look per state: "touched" (a window lies over the surface's strip), "maximized" (a maximised window on its
+     // screen; "touched" = same settings), "fullscreen" (a full-screen window has focus; "hide" = the old behaviour, "keep"
+     // = the surface stays, raised above the window). Every state has its own opacity, blur, (bar) width and corners.
+diff --git a/shell/qml/Dock.qml b/shell/qml/Dock.qml
+index d97d268..625ee19 100644
+--- a/shell/qml/Dock.qml
++++ b/shell/qml/Dock.qml
+@@ -94,6 +94,11 @@ Surface {
+     readonly property int contentW: pad + Config.dockCell + row.spacing + (tasksModel ? tasksModel.count : 0) * Config.dockCell + pad
+     readonly property int screenW: Screen.width > 0 ? Screen.width : Config.screenWidth
+     readonly property int dockW: Config.dockWidthMode === "fill" ? screenW - 2 * Config.dockFillMargin : Math.max(contentW, 120)
++    // dockW, settled: it follows the task count, which changes inside the task models' nested row updates; the `covered`
++    // binding (ScreenSet) reads the window model with it, so it must only see the new width once the models are consistent
++    property int stripW: 0
++    function settleStripW() { stripW = dockW }
++    onDockWChanged: Qt.callLater(settleStripW)
+     readonly property real rowShift: Math.max(0, (dockW - contentW) / 2)      // "fill": the icons stay centred in the wider dock
+     property bool editing: false                 // edit mode: pinned icons show an unpin badge, previews and the launcher stay shut
+     signal editRequested()
+@@ -579,5 +584,5 @@ Surface {
+     Timer { running: dock.argAfter("--tap") >= 0; interval: 5000; onTriggered: { console.log("selftest tap", dock.argAfter("--tap")); dock.activateCell(dock.argAfter("--tap")) } }
+     // The dock never takes keyboard focus on a click: the clicked app has to still be the active one, or "is it focused?"
+     // (minimise on second click, cycle to the NEXT window) can never be true. Only the open launcher wants keys.
+-    Component.onCompleted: { Shell.dbusListen("", "", "com.canonical.Unity.LauncherEntry", "Update"); Shell.setKeyboardMode(dock, "none"); if (Qt.application.arguments.indexOf("--open-launcher") >= 0) launcherOpen = true }
++    Component.onCompleted: { settleStripW(); Shell.dbusListen("", "", "com.canonical.Unity.LauncherEntry", "Update"); Shell.setKeyboardMode(dock, "none"); if (Qt.application.arguments.indexOf("--open-launcher") >= 0) launcherOpen = true }
+ }
+diff --git a/shell/qml/EditScene.qml b/shell/qml/EditScene.qml
+index 3ac242a..9439299 100644
+--- a/shell/qml/EditScene.qml
++++ b/shell/qml/EditScene.qml
+@@ -109,7 +109,7 @@ Window {
+             { k: "dockHop", t: "bool", label: "Launch hop" },
+             { k: "launcherIcon", t: "choice", label: "Launcher icon", options: [["start-here-kde-symbolic", "KDE"], ["view-app-grid-symbolic", "Grid"], ["application-menu-symbolic", "Menu"], ["search-symbolic", "Search"], ["starred-symbolic", "Star"]] } ] },
+         { name: "Behaviour", items: [
+-            { k: "dockVisibility", t: "choice", label: "Windows", options: [["always", "Never touch it"], ["dodge", "Hide under them"], ["below", "Go below it"]] },
++            { k: "dockVisibility", t: "choice", label: "Windows", options: [["always", "Never touch it"], ["dodge", "Hide under them"], ["autohide", "Always hide"], ["below", "Go below it"]] },
+             { k: "dockPreviews", t: "bool", label: "Window previews" },
+             { k: "dockPreviewDelay", t: "num", label: "Preview delay", from: 0, to: 1500, step: 20, unit: " ms", when: "dockPreviews=true" } ] },
+         { name: "Touched", items: [
+diff --git a/shell/qml/Main.qml b/shell/qml/Main.qml
+index 3d1157e..72df4de 100644
+--- a/shell/qml/Main.qml
++++ b/shell/qml/Main.qml
+@@ -224,7 +224,11 @@ QtObject {
+         const m = windows; if (!m) return false;
+         const G = TaskManager.AbstractTasksModel.Geometry;
+         if (dbg) { let t = []; for (let i = 0; i < m.count; ++i) t.push(m.data(m.makeModelIndex(i), TaskManager.AbstractTasksModel.AppId) + " " + m.data(m.makeModelIndex(i), G)); console.log("overlaps?", r, t.join(" | ")); }
+-        for (let i = 0; i < m.count; ++i) {
++        // rowCount(), not count: called from the bars' and docks' `covered` bindings, a `count` read made them re-run
++        // synchronously inside the task models' nested row updates and read a half-updated model (SIGSEGV in
++        // QConcatenateTablesProxyModel::index). `rev` (bumped 16 ms after any model change) re-runs them safely.
++        const n = m.rowCount();
++        for (let i = 0; i < n; ++i) {
+             if (m.data(m.makeModelIndex(i), TaskManager.AbstractTasksModel.IsMinimized)) continue;
+             const g = m.data(m.makeModelIndex(i), G);
+             if (g && g.width > 0 && g.x < r.x + r.width && g.x + g.width > r.x && g.y < r.y + r.height && g.y + g.height > r.y) return true;
+diff --git a/shell/qml/RemovableMedia.qml b/shell/qml/RemovableMedia.qml
+index 12bcd3e..26d1023 100644
+--- a/shell/qml/RemovableMedia.qml
++++ b/shell/qml/RemovableMedia.qml
+@@ -23,7 +23,7 @@ Item {
+             Behavior on color { ColorAnimation { duration: Config.quick } } }
+         Row { anchors.centerIn: parent; spacing: 5
+             Kirigami.Icon { visible: pb.icon !== ""; width: 13; height: 13; anchors.verticalCenter: parent.verticalCenter; source: pb.icon; isMask: true; color: Config.fgSolid; roundToIconSize: false }
+-            Text { anchors.verticalCenter: parent.verticalCenter; text: pb.label; color: Config.ink; font.pixelSize: 12; font.weight: Font.Medium } }
++            Text { id: pl; anchors.verticalCenter: parent.verticalCenter; text: pb.label; color: Config.ink; font.pixelSize: 12; font.weight: Font.Medium } }
+         HoverHandler { id: ph; cursorShape: pb.enabled_ ? Qt.PointingHandCursor : Qt.ArrowCursor } TapHandler { id: pt; enabled: pb.enabled_; onTapped: pb.tapped() } }
+ 
+     Column { id: col; x: 6; y: 6; width: parent.width - 12; spacing: 4
+diff --git a/shell/qml/ScreenSet.qml b/shell/qml/ScreenSet.qml
+index 0a3a4a3..c6a7fe8 100644
+--- a/shell/qml/ScreenSet.qml
++++ b/shell/qml/ScreenSet.qml
+@@ -41,7 +41,7 @@ QtObject {
+         covered: { set.host.rev; return !set.host.showingDesktop && set.host.overlaps(Qt.rect(set.ox + x + sidePad, set.oy, barW, strutSize)) } } }
+     readonly property var _cDock: Component { Dock { screen: set.screen; userHidden: !set.wantDock
+         editing: set.host.editing; onEditRequested: set.host.setEditing(true); onLauncherOpenChanged: if (launcherOpen) set.host.closeLobes()
+-        covered: { set.host.rev; return !set.host.showingDesktop && set.host.overlaps(Qt.rect(set.ox + x + (width - dockW) / 2, set.oy + y + height - strutSize, dockW, strutSize)) } } }
++        covered: { set.host.rev; return !set.host.showingDesktop && set.host.overlaps(Qt.rect(set.ox + x + (width - stripW) / 2, set.oy + y + height - strutSize, stripW, strutSize)) } } }
+     property bool _syncing: false
+     property int _syncCalls: 0
+     function sync() {
+diff --git a/shell/qml/Settings.qml b/shell/qml/Settings.qml
+index d58a943..337e554 100644
+--- a/shell/qml/Settings.qml
++++ b/shell/qml/Settings.qml
+@@ -222,7 +222,11 @@ Window {
+                                             opacity: status === Image.Ready ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 200 } } }
+                                         HoverHandler { id: thh }
+                                         // Plasma's desktop covers our own layer while it runs, so hand the picture to Plasma as well: one pick works in both modes
+-                                        TapHandler { onTapped: { win.setKey("wallpaper", th.modelData, true); if (Shell.plasmaRunning) Shell.runDetached("plasma-apply-wallpaperimage", [th.modelData]) } } } } } }
++                                        // ...but only while Plasma shows a plain picture: plasma-apply-wallpaperimage switches the desktop to
++                                        // the image plugin and throws out a live wallpaper plugin (Waywallen, Wallpaper Engine), like mode.sh guards
++                                        TapHandler { onTapped: { win.setKey("wallpaper", th.modelData, true); if (Shell.plasmaRunning) Shell.runDetached("sh", ["-c",
++                                            "q=$(command -v qdbus6 || command -v qdbus-qt6); p=$(\"$q\" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(desktops().map(d => d.wallpaperPlugin).join(\"\\n\"))' 2>/dev/null); " +
++                                            "printf '%s\\n' \"$p\" | grep -v '^$' | grep -qvx org.kde.image || exec plasma-apply-wallpaperimage \"$1\"", "sh", th.modelData]) } } } } } }
+                         Row_ { label: "Follow Plasma's wallpaper"; hint: Config.wallpaper === "" ? "On: the shell shows what Plasma shows" : "Off: you picked one above"; key: "wallpaper"
+                             Chip { text: "Follow Plasma"; on: Config.wallpaper === ""; onTapped: Shell.removeConfigKey("wallpaper") } }
+                         Text { x: 16; bottomPadding: 10; width: parent.width - 32; wrapMode: Text.Wrap; color: Config.inkDim; font.pixelSize: 12
+diff --git a/shell/qml/Surface.qml b/shell/qml/Surface.qml
+index e02729e..7a5c4f4 100644
+--- a/shell/qml/Surface.qml
++++ b/shell/qml/Surface.qml
+@@ -46,6 +46,8 @@ Window {
+     // ---- #7: visibility "always" | "dodge" | "below" (Config.barVisibility / dockVisibility) and the state the look follows
+     property string visibility: "dodge"
+     readonly property bool reserve: visibility === "always"
++    readonly property bool autoHide: visibility === "autohide"   // hidden until the pointer reaches the edge
++    onAutoHideChanged: if (autoHide) hideDelay.restart()
+     property bool maximizedHere: false         // a maximised window on this screen (Dock scans the task model)
+     property bool keepOnFullscreen: false      // the "fullscreen" look's mode is "keep": stay, raised above the window
+     readonly property string lookState: quiet ? (keepOnFullscreen ? "fullscreen" : "normal") : maximizedHere ? "maximized" : (covered && !dodge) ? "touched" : "normal"
+@@ -57,7 +59,10 @@ Window {
+     property real slideMax: 80
+     property rect edgeStrip: Qt.rect(0, 0, 0, 0)   // x/width of the reveal strip, in surface coordinates
+     readonly property bool pointerIn: hover.hovered
+-    readonly property bool shouldShow: !dodge || !covered || holdOpen || pointerIn || raised
++    // fullscreen look "hide": slide away whatever the visibility mode. "always" / "below" used to rely on KWin stacking the
++    // fullscreen window above the top layer, which does not happen everywhere (Plasma 6.8: the bar stayed over Chrome).
++    readonly property bool fsHide: quiet && !keepOnFullscreen
++    readonly property bool shouldShow: (!fsHide || holdOpen) && (!dodge || !(covered || autoHide) || holdOpen || pointerIn || raised)
+     property bool shown: true
+     readonly property bool dbg: Qt.application.arguments.indexOf("--debug") >= 0
+     // a window moved over the bar: leave at once, like a Plasma panel does. (The dwell below is only for the pointer
+@@ -76,7 +81,7 @@ Window {
+     Behavior on slide { NumberAnimation { duration: surface.shown ? 260 : 170; easing.type: surface.shown ? Easing.OutBack : Easing.InCubic; easing.overshoot: 1.5 } }   // 1.5 = lands ~7 px past rest (0.9 was ~3 px: invisible)
+     readonly property bool hiddenFully: slide >= slideMax - 0.5
+     onHiddenFullyChanged: applyShape()
+-    onQuietChanged: applyShape()
++    onQuietChanged: { if (fsHide && !holdOpen) { hideDelay.stop(); shown = false } applyShape() }
+     onEdgeStripChanged: applyShape()
+     // On the window's root item, not on an overlay: an item stacked above the content swallowed hover for everything
+     // under it (dock magnification, spotlights, hover pills all went dead). A handler on the common parent sees the
+@@ -134,6 +139,7 @@ Window {
+         Text { id: mt; anchors.centerIn: parent; text: surface.edge + "  " + surface.meterText; color: "white"; font.pixelSize: 11; font.features: { "tnum": 1 } } }   // literal-ok
+     Timer { id: resend; interval: 250; onTriggered: surface.applyShape() }   // belt and braces after mapping
+     Component.onCompleted: {
++        if (autoHide) hideDelay.restart()
+         strutSize = strut;
+         Shell.setupLayer(surface, edge, reserve ? strut : 0, "dock");
+         hasBeenSetUp = true;

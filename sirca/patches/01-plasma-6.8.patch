@@ -1,0 +1,151 @@
+diff --git a/kwin-effects/glasskey/glasskey.cpp b/kwin-effects/glasskey/glasskey.cpp
+index c83fa5f..af4a818 100644
+--- a/kwin-effects/glasskey/glasskey.cpp
++++ b/kwin-effects/glasskey/glasskey.cpp
+@@ -118,7 +118,7 @@ void GlassKeyEffect::consider(EffectWindow *w)
+ // picture-in-picture window (Spotify's Miniplayer) decorates itself, and leaves a transparent margin around its contents in
+ // its buffer (16 / 10 / 32 px) without painting a shadow there. The shader paints one into that margin: it is told where the
+ // contents are inside the texture. Decorated windows already have their shadow: for them the strength is 0.
+-void GlassKeyEffect::drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
++bool GlassKeyEffect::drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
+ {
+     if (shaderOk() && m_windows.contains(w)) {
+         const QRectF e = w->expandedGeometry(), f = w->frameGeometry();
+@@ -129,7 +129,16 @@ void GlassKeyEffect::drawWindow(const RenderTarget &renderTarget, const RenderVi
+         m_shader->setUniform(m_loc.contentPx, QVector4D(f.x() - e.x(), f.y() - e.y(), f.width(), f.height()));
+         m_shader->setUniform(m_loc.contentRadius, m_cornerRadius);
+     }
+-    OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
++    return OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
++}
++
++// The window becomes see-through here, but its client declares it opaque (Chromium on Wayland sets a full opaque region).
++// Without this, KWin (6.8) skips painting what lies below it: the glass blended with black, and turned transparent only
++// when something else happened to repaint the area underneath (the Miniplayer "glitched" between solid and glass).
++void GlassKeyEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
++{
++    if (shaderOk() && m_windows.contains(w)) data.setTranslucent();
++    OffscreenEffect::prePaintWindow(view, w, data);
+ }
+ 
+ void GlassKeyEffect::forget(EffectWindow *w) { m_windows.removeAll(w); m_followed.remove(w); }
+diff --git a/kwin-effects/glasskey/glasskey.h b/kwin-effects/glasskey/glasskey.h
+index fb9c9c9..0a733ac 100644
+--- a/kwin-effects/glasskey/glasskey.h
++++ b/kwin-effects/glasskey/glasskey.h
+@@ -26,7 +26,8 @@ public:
+     int requestedEffectChainPosition() const override { return 98; }     // above the blur (it paints behind), below overlays
+ 
+ protected:
+-    void drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data) override;
++    bool drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data) override;
++    void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data) override;
+ 
+ private:
+     void consider(EffectWindow *w);
+diff --git a/kwin-effects/src/blur.cpp b/kwin-effects/src/blur.cpp
+index c6ffa9f..57f877c 100644
+--- a/kwin-effects/src/blur.cpp
++++ b/kwin-effects/src/blur.cpp
+@@ -20,6 +20,19 @@
+ #include "settings.h"
+ 
+ #include "core/pixelgrid.h"
++// Plasma 6.8 removed snapToPixelGrid/snapToPixelGridF (device-space rounding); local copies with the 6.6 semantics.
++namespace {
++inline QRect snapToPixelGrid(const QRectF &r)
++{
++    const QPoint tl(std::round(r.left()), std::round(r.top()));
++    const QPoint br(std::round(r.right()), std::round(r.bottom()));
++    return QRect(tl.x(), tl.y(), br.x() - tl.x(), br.y() - tl.y());
++}
++inline QRectF snapToPixelGridF(const QRectF &r)
++{
++    return QRectF(QPointF(std::round(r.left()), std::round(r.top())), QPointF(std::round(r.right()), std::round(r.bottom())));
++}
++}
+ #ifndef GLASS_X11
+ #include "core/region.h"
+ #endif
+@@ -1247,12 +1260,12 @@ bool BlurEffect::shouldBlur(const EffectWindow *w, int mask, const WindowPaintDa
+     return true;
+ }
+ 
+-void BlurEffect::drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const BlurRegion &deviceRegion, WindowPaintData &data)
++bool BlurEffect::drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const BlurRegion &deviceRegion, WindowPaintData &data)
+ {
+     blur(renderTarget, viewport, w, mask, deviceRegion, data);
+ 
+     // Draw the window over the blurred area
+-    effects->drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
++    return effects->drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+ }
+ 
+ // One texture of full-range random bytes; the per-draw noiseScale uniform applies the strength. (It used to be baked in
+diff --git a/kwin-effects/src/blur.h b/kwin-effects/src/blur.h
+index 7cd722c..d1ec9cd 100644
+--- a/kwin-effects/src/blur.h
++++ b/kwin-effects/src/blur.h
+@@ -122,7 +122,7 @@ public:
+     void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data, std::chrono::milliseconds presentTime) override;
+ #endif
+ #endif
+-    void drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const BlurRegion &deviceRegion, WindowPaintData &data) override;
++    bool drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const BlurRegion &deviceRegion, WindowPaintData &data) override;
+ 
+     bool provides(Feature feature) override;
+     bool isActive() const override;
+diff --git a/shell/src/shellcorona.cpp b/shell/src/shellcorona.cpp
+index a092dfe..a4bf8b1 100644
+--- a/shell/src/shellcorona.cpp
++++ b/shell/src/shellcorona.cpp
+@@ -49,7 +49,7 @@ ShellCorona::ShellCorona(QObject *parent) : Plasma::Corona(parent)
+     }
+ }
+ 
+-QRect ShellCorona::screenGeometry(int) const
++QRect ShellCorona::screenGeometry(uint) const
+ {
+     // the screen a hosted applet's window is on, when one is mapped (the bar or a lobe may live on a secondary screen);
+     // the primary screen otherwise
+@@ -60,7 +60,7 @@ QRect ShellCorona::screenGeometry(int) const
+     return QGuiApplication::primaryScreen() ? QGuiApplication::primaryScreen()->geometry() : QRect();
+ }
+ 
+-QRect ShellCorona::availableScreenRect(int id) const
++QRect ShellCorona::availableScreenRect(uint id) const
+ {
+     return screenGeometry(id).adjusted(0, m_top, 0, -m_bottom);
+ }
+@@ -76,9 +76,10 @@ void ShellCorona::setStrut(bool bottom, int px)
+ 
+ Plasma::Containment *ShellCorona::zoneContainment(const QString &zone)
+ {
+-    if (auto *c = m_zones.value(zone)) return c;
++    if (auto *c = m_zones.value(zone)) { c->setScreen(0); return c; }   // Plasma 6.8: the containment holds its screen (was Corona::screenForContainment)
+     Plasma::Containment *c = createContainment(QStringLiteral("empty"));
+     if (!c) return nullptr;
++    c->setScreen(0);
+     c->config().writeEntry("glassZone", zone);
+     if (zone == QLatin1String("bar")) {
+         c->setFormFactor(Plasma::Types::Horizontal);
+diff --git a/shell/src/shellcorona.h b/shell/src/shellcorona.h
+index 0319e4e..956dad6 100644
+--- a/shell/src/shellcorona.h
++++ b/shell/src/shellcorona.h
+@@ -16,11 +16,10 @@ public:
+     explicit ShellCorona(QObject *parent = nullptr);
+     // One screen, id 0. Without these the containments report screen -1 and hosted applets that place their own
+     // windows (notification popups, tooltips) get an empty rect and end up at 0,0.
+-    int numScreens() const override { return 1; }
+-    int screenForContainment(const Plasma::Containment *) const override { return 0; }
+-    QRect screenGeometry(int id) const override;
+-    QRect availableScreenRect(int id) const override;
+-    QRegion availableScreenRegion(int id) const override { return availableScreenRect(id); }
++    uint numScreens() const override { return 1; }
++    QRect screenGeometry(uint id) const override;
++    QRect availableScreenRect(uint id) const override;
++    QRegion availableScreenRegion(uint id) const override { return availableScreenRect(id); }
+     void setStrut(bool bottom, int px);   // space our own surfaces reserve; popups stay clear of it
+     // The corona (Plasma's applet hosting: shell package, containments, applet scan) is only needed for the fallback
+     // switches. It is created on first use; struts set before that are remembered and applied then.

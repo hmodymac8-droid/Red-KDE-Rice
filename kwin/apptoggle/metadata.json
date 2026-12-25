@@ -1,0 +1,11 @@
+{
+  "KPlugin": {
+    "Id": "apptoggle",
+    "Name": "App Toggle Shortcuts",
+    "Description": "Open / focus / hide Firefox, Spotify and Discord with one key",
+    "Version": "1.0",
+    "License": "MIT"
+  },
+  "X-Plasma-API": "javascript",
+  "KPackageStructure": "KWin/Script"
+}

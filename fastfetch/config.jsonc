@@ -1,0 +1,38 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
+  "logo": {
+    "type": "kitty",
+    "source": "~/.config/fastfetch/redhair.png",
+    "width": 28,
+    "height": 14,
+    "padding": { "top": 1, "left": 1, "right": 2 }
+  },
+  "display": {
+    "color": {
+      "keys": "38;2;170;0;0",
+      "title": "38;2;170;0;0",
+      "separator": "38;2;70;0;0",
+      "output": "38;2;110;110;110"
+    }
+  },
+  "modules": [
+    "title",
+    "separator",
+    { "type": "os",       "key": "OS",       "format": "{name} {version-id}" },
+    { "type": "kernel",   "key": "Kernel",   "format": "{release~0,-7}" },
+    { "type": "uptime",   "key": "Uptime",   "format": "{days}d {hours}h {minutes}m" },
+    { "type": "packages", "key": "Packages", "format": "{all}" },
+    { "type": "shell",    "key": "Shell" },
+    { "type": "display",  "key": "Display",  "format": "{width}x{height} @ {refresh-rate}Hz" },
+    { "type": "de",       "key": "DE" },
+    { "type": "wm",       "key": "WM" },
+    { "type": "terminal", "key": "Terminal" },
+    { "type": "cpu",      "key": "CPU",      "format": "{name}" },
+    { "type": "gpu",      "key": "GPU",      "format": "{name}" },
+    { "type": "memory",   "key": "Memory",   "format": "{percentage} of {total}" },
+    { "type": "disk",     "key": "Disk",     "folders": "/", "format": "{size-percentage} of {size-total}" },
+    "break",
+    { "type": "custom", "format": "{#38;2;25;0;0}███{#38;2;35;0;0}███{#38;2;45;0;0}███{#38;2;55;0;0}███{#38;2;65;0;0}███{#38;2;75;0;0}███{#38;2;85;0;0}███{#38;2;95;0;0}███{#}" },
+    { "type": "custom", "format": "{#38;2;100;0;0}███{#38;2;108;0;0}███{#38;2;116;0;0}███{#38;2;124;0;0}███{#38;2;132;0;0}███{#38;2;140;0;0}███{#38;2;150;0;0}███{#38;2;160;0;0}███{#}" }
+  ]
+}
